@@ -1,0 +1,65 @@
+// Shows every quiz question and Bluff fact on small phones, with and without a keyboard, and checks that nothing is hidden.
+// node tests/phone.js <assets> <folder for screenshots> <name for the screenshots>
+const cp=require('child_process'),fs=require('fs'),os=require('os'),path=require('path'),http=require('http'),vm=require('vm');
+const [,,AS,OUT,NAME]=process.argv;
+const {QUIZ,FACTS}=vm.runInNewContext(fs.readFileSync(AS+'/content.js','utf8')+';({QUIZ,FACTS})');
+(async()=>{
+ const srv=http.createServer((q,r)=>{const f=q.url.split('?')[0].slice(1)||'phone.html';try{const d=fs.readFileSync(path.join(AS,path.basename(f)));r.setHeader('Content-Type',f.endsWith('.js')?'text/javascript':f.endsWith('.ttf')?'font/ttf':'text/html');r.end(d)}catch{r.statusCode=404;r.end()}});await new Promise(k=>srv.listen(0,'127.0.0.1',k));
+ const prof=fs.mkdtempSync(path.join(os.tmpdir(),'party-')),ch=cp.spawn('/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',['--headless=new','--remote-debugging-port=0','--user-data-dir='+prof,'--no-first-run','about:blank'],{stdio:['ignore','ignore','pipe']});
+ const die=x=>{ch.kill();srv.close();setTimeout(()=>{fs.rmSync(prof,{recursive:true,force:true});process.exit(x)},400)};setTimeout(()=>{console.log('TIMEOUT');die(1)},50000);
+ let b='';const url=await new Promise(k=>ch.stderr.on('data',d=>{b+=d;const m=b.match(/ws:\/\/\S+/);if(m)k(m[0])}));
+ const ws=new WebSocket(url);await new Promise(k=>ws.onopen=k);let id=0;const W={};ws.onmessage=e=>{const m=JSON.parse(e.data);if(W[m.id]){W[m.id](m.result||m);delete W[m.id]}else if(m.method==='Runtime.exceptionThrown')console.log('PAGE ERROR',m.params.exceptionDetails.exception?.description)};
+ const c=(method,params={},sessionId)=>new Promise(k=>{W[++id]=k;ws.send(JSON.stringify({id,method,params,sessionId}))});
+ const {targetId}=await c('Target.createTarget',{url:'about:blank'}),{sessionId:s}=await c('Target.attachToTarget',{targetId,flatten:true});await c('Page.enable',{},s);await c('Runtime.enable',{},s);
+ const ev=async x=>{const r=await c('Runtime.evaluate',{expression:x,awaitPromise:true,returnByValue:true},s);if(r.exceptionDetails)console.log('ERR',r.exceptionDetails.exception?.description);return r.result?.value};
+ // A stand-in for the TV, and for the keyboard: iPhones keep the page's size and slide it up under a smaller window.
+ await c('Page.addScriptToEvaluateOnNewDocument',{source:`window.WebSocket=class{constructor(){this.readyState=1;window.tvSocket=this;setTimeout(()=>this.onopen&&this.onopen())}send(m){(window.sent=window.sent||[]).push(m)}close(){}};
+  const fake=new EventTarget();let kb=0,push=0;Object.defineProperties(fake,{height:{get:()=>innerHeight-kb},offsetTop:{get:()=>push},scale:{get:()=>1}});Object.defineProperty(window,'visualViewport',{get:()=>fake});
+  window.keyboard=(h,p)=>{kb=h;push=p;fake.dispatchEvent(new Event('resize'))};window.tell=m=>window.tvSocket.onmessage({data:JSON.stringify(m)});
+  window.hidden=(needAll)=>{const top=push,end=push+innerHeight-kb,bad=[];const v=document.getElementById('view');v.scrollTop=0;const vb=v.getBoundingClientRect();
+   const h=document.querySelector('.guess p,h2').getBoundingClientRect();if(h.top<top-1||h.bottom>Math.min(end,vb.bottom)+1)bad.push('question');
+   if(getComputedStyle(document.querySelector('h2')).textAlign!=='center')bad.push('question text not centred');
+   if(!document.getElementById('say').textContent&&v.scrollHeight<=v.clientHeight&&innerWidth<innerHeight){const k=[...v.querySelectorAll('.kick')][0].getBoundingClientRect(),z=v.lastElementChild.getBoundingClientRect(),a=k.top-v.querySelector('.bar').getBoundingClientRect().bottom,b=vb.bottom-z.bottom;if(Math.abs(a-b)>14)bad.push('not in the middle: '+Math.round(a)+' above '+Math.round(b)+' below')}
+   const pic=document.querySelector('.see');if(pic){const r=pic.getBoundingClientRect();if(r.height<80||r.top<top-1||r.bottom>end+1)bad.push('drawing')}
+   const note=document.getElementById('say');if(note.textContent){const r=note.getBoundingClientRect();if(r.top<h.bottom&&r.bottom>h.top)bad.push('message over question');if(r.bottom>end+1)bad.push('message')}
+   for(const x of v.querySelectorAll('button,input')){if(x.tagName==='BUTTON'&&(x.scrollHeight>x.clientHeight+1||x.scrollWidth>x.clientWidth+1))bad.push('cut: '+x.textContent);const r=x.getBoundingClientRect();if(Math.abs(r.left+r.right-innerWidth)>2&&!x.closest('.write')&&innerWidth<innerHeight)bad.push('not centred: '+x.textContent);if(needAll&&(r.top<top-1||r.bottom>end+1))bad.push('off screen: '+(x.textContent||'box'))}
+   return bad}`},s);
+ const me={name:'Christopher',color:'#3ddc97',score:12500};let checked=0,bad=0;const count={};
+ let wait=[];const look=async(label,view,o)=>{wait.push([label,{t:'view',me,...view},o]);if(wait.length>=150)await flush()};
+ const flush=async()=>{const l=wait;wait=[];if(!l.length)return;const all=await ev(`${JSON.stringify(l.map(x=>x.slice(1)))}.map(([view,o])=>{keyboard(o.kb||0,o.push||0);tell(view);document.getElementById('say').textContent=o.say||'';return hidden(o.all)})`);l.forEach(([label],i)=>{const r=all&&all[i];checked++;if(!r||r.length){bad++;for(const x of r||['no answer']){const k=label+' / '+x.split(':')[0];count[k]=(count[k]||0)+1}}})};
+ const snap=async n=>{await flush();fs.writeFileSync(OUT+'/'+NAME+'-'+n+'.png',Buffer.from((await c('Page.captureScreenshot',{},s)).data,'base64'))};
+ const by=(l,f)=>[...l].sort((x,y)=>f(y)-f(x))[0],longQ=by(QUIZ,x=>x.join('').length),longF=by(FACTS,x=>x.q.length);
+ const time={whole:18,left:12},fact=f=>({v:'write',step:'Round 1 of 5',...time,title:f.q.replace('___','_____'),text:'Write a fake answer to fool the others',max:40,button:'Send'}),quiz=q=>({v:'pick',step:'Question 10 of 10',...time,title:q[0],options:q.slice(1).map((text,color)=>({text,color}))});
+ const ended=q=>({v:'pick',step:'Not this time',title:q[0],mine:2,options:q.slice(1).map((text,color)=>({text,color,good:!color}))}),guess={v:'write',see:true,step:'_ _ _ _ _ _ _ _   _ _ _ _',...time,title:'Christopher is drawing',text:'',max:30,button:'Guess',again:true};
+ const vote=f=>({v:'pick',step:'Which one is true?',...time,title:f.q.replace('___','_____'),options:Array.from({length:8},(_,i)=>({text:i?'A really long made up answer, number '+i+'!':f.a,off:i===3}))});
+ const said="That's the real answer! Write something false.";
+ for(const [w,h,kb] of [[320,500,250],[375,553,290],[390,664,336],[360,640,300]]){
+  await c('Emulation.setDeviceMetricsOverride',{width:w,height:h,deviceScaleFactor:1,mobile:true},s);await c('Page.navigate',{url:'http://127.0.0.1:'+srv.address().port+'/?c=ABCD'},s);
+  for(let i=0;i<100&&await ev("(!!document.querySelector('form')||/Joining/.test(document.body.innerText))&&document.readyState==='complete'")!==true;i++)await new Promise(k=>setTimeout(k,40));
+  await ev("if(document.querySelector('form')){document.querySelector('input').value='Ana';document.querySelector('form').requestSubmit()}document.fonts.ready.then(()=>new Promise(k=>setTimeout(k,80)))");const size=w+'x'+h;
+  // All of them on the two smallest phones, the longest on the others.
+  const small=w===320||w===375,qs=small?QUIZ:[...QUIZ].sort((x,y)=>y.join('').length-x.join('').length).slice(0,200),fs_=small?FACTS:[...FACTS].sort((x,y)=>y.q.length-x.q.length).slice(0,200);
+  for(const q of qs){await look(size+' quiz',quiz(q),{all:true});await look(size+' quiz result',ended(q),{all:true})}
+  await look(size+' guess',guess,{all:true});await look(size+' guess, keyboard',guess,{kb,push:180,all:true});
+  for(const f of fs_){await look(size+' bluff',fact(f),{all:true});await look(size+' bluff, keyboard',fact(f),{kb,push:Math.min(kb,180),all:true});await look(size+' bluff, keyboard and message',fact(f),{kb,push:Math.min(kb,180),say:said,all:w>320})}
+  await flush();const endOk=await ev("keyboard(0,0);document.getElementById('say').textContent='';tell("+JSON.stringify({t:'view',me,v:'scores',title:'You came number 8',end:true,list:Array.from({length:8},(_,i)=>({name:'Christopher '+i,color:'#3ddc97',score:12500,me:i===7}))})+");document.getElementById('view').style.pointerEvents='';[...document.querySelectorAll('.end button')].map(b=>{const r=b.getBoundingClientRect();return document.elementFromPoint(r.left+r.width/2,r.bottom-3)===b}).join()");checked++;if(endOk!=='true,true'){bad++;console.log('ERR end buttons '+size,endOk)}if(w===375)await snap('end');
+  await look(size+' words',{v:'pick',step:'',...time,title:'What will you draw?',options:[{text:'mother-in-law',color:3,note:'Medium'},{text:'two-factor login',color:2,note:'Hard · 1.5× points'},{text:'light at the end of the tunnel',color:0,note:'Expert · 2× points'}]},{all:true});if(w===375)await snap('words');
+  await flush();
+  // Hands of cards: every button under them must be there to press, and the ticket must fit across.
+  const cards=(n,x)=>Array.from({length:n},(_,i)=>Object.assign({top:['7','★+4','⇄'][i%3],bg:'#2f7bf0',off:i%2>0},x));
+  for(const [name,view] of [['7 cards',{v:'hand',turn:true,small:true,step:'Your turn',title:'Christopher played Yellow +2. Christopher takes 2!',table:{top:'+2',bg:'#d98a00'},cards:cards(7),actions:[{text:'Draw a card'}]}],['25 cards',{v:'hand',turn:true,small:true,step:'Your turn',title:'Christopher played Yellow +2. Christopher takes 2!',table:{top:'+2',bg:'#d98a00'},cards:cards(25),actions:[{text:'Draw a card'}]}],['cooker',{v:'hand',turn:true,step:'Next: 💥 Boom, 🍬 Ladoo, 👉 You do it',title:'Play cards, or draw',cards:cards(8,{text:'You do it',note:'Next player draws twice'}),actions:[{text:'Draw a card'}]}],['patti',{v:'hand',turn:true,step:'Christopher and Christopher raised to 300!',title:'Your cards',cards:cards(3,{bg:'',play:true}),actions:[{text:'Play 100'},{text:'Raise to 300'},{text:'Fold',quiet:true}]}],['ticket',{v:'ticket',now:90,called:Array.from({length:60},(_,i)=>89-i),prizes:['Early five','Top line','Middle line','Bottom line','Four corners','Full house','Second house'].map((name,i)=>({name,n:700,by:i<4?'Maximilian W':''})),rows:[[1,0,21,0,41,0,61,0,81],[0,12,0,32,0,52,0,72,82],[3,13,0,33,0,53,0,73,0]],marks:[1,12]}]]){
+   const r=await ev("keyboard(0,0);document.getElementById('say').textContent='';tell("+JSON.stringify({t:'view',me,...time,...view})+");(()=>{const bad=[],v=document.getElementById('view');v.style.pointerEvents='';for(const b of v.querySelectorAll('.end button')){const r=b.getBoundingClientRect();if(r.bottom>innerHeight+1||document.elementFromPoint(r.left+r.width/2,r.top+r.height/2)!==b)bad.push('no button '+b.textContent)}for(const b of v.querySelectorAll('.card,.num')){const r=b.getBoundingClientRect();if(r.left<0||r.right>innerWidth+1||b.scrollWidth>b.clientWidth+1||b.scrollHeight>b.clientHeight+1)bad.push('cut '+b.textContent)}const h=v.querySelector('h2');if(h&&h.getBoundingClientRect().top<30)bad.push('title');return bad})()");
+   checked++;if(!r||r.length){bad++;console.log('ERR '+size+' '+name+': '+[...new Set(r||['no answer'])].slice(0,3).join(', '))}}
+  await look(size+' vote with 8',vote(FACTS[0]),{});
+  if(w===375){await look('x',quiz(longQ),{});await snap('quiz');await look('x',fact(longF),{kb,push:180,say:said});await ev("document.body.insertAdjacentHTML('beforeend','<div id=fake1 style=\"position:fixed;left:0;right:0;top:0;height:180px;background:#555\">pushed off the screen</div><div id=fake2 style=\"position:fixed;left:0;right:0;top:"+(180+h-kb)+"px;bottom:0;background:#555\">keyboard</div>')");await snap('bluff');await ev("fake1.remove();fake2.remove()");await look('x',vote(FACTS[0]),{});await snap('vote')}
+  await flush();
+ }
+ await c('Emulation.setDeviceMetricsOverride',{width:667,height:330,deviceScaleFactor:1,mobile:true},s);for(const q of QUIZ)await look('sideways quiz',quiz(q),{all:true});await snap('sideways');
+ // Steering: short moves do nothing, each turn is sent once, and one finger can turn many times.
+ await c('Emulation.setDeviceMetricsOverride',{width:390,height:664,deviceScaleFactor:1,mobile:true},s);await c('Emulation.setTouchEmulationEnabled',{enabled:true},s);
+ await ev("keyboard(0,0);document.getElementById('say').textContent='';tell("+JSON.stringify({t:'view',me,v:'pad',title:'Round 1 of 5'})+");sent=[]");await snap('swipe');
+ const touch=async(...path)=>{for(let i=0;i<path.length;i++)await c('Input.dispatchTouchEvent',{type:i?'touchMove':'touchStart',touchPoints:[{x:path[i][0],y:path[i][1]}]},s);await c('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]},s)};
+ await touch([200,300],[205,308]);await touch([200,300],[150,305]);await touch([200,300],[260,310]);await touch([200,300],[195,240]);await touch([200,300],[210,360]);await touch([200,300],[240,300],[280,302],[282,260],[240,258]);
+ const turns=await ev("sent.filter(x=>x.includes('turn')).map(x=>JSON.parse(x).d).join()"),want='left,right,up,down,right,up,left';console.log('swipes:',turns,turns===want?'as expected':'ERR wanted '+want);if(turns!==want)bad++;
+ await flush();for(const k in count)console.log(count[k]+' x '+k);console.log(NAME+': '+checked+' screens checked, '+bad+' with something hidden');die(bad?1:0);
+})();
