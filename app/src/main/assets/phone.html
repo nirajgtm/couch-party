@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><meta name="theme-color" content="#1c1150"><title>Couch Party</title><style>
+@font-face{font-family:Outfit;font-weight:400;src:url(outfit_400.ttf)}@font-face{font-family:Outfit;font-weight:600;src:url(outfit_600.ttf)}
+*{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;overflow:hidden;overscroll-behavior:none;background:#1c1150;color:#fff;font:18px/1.35 Outfit,system-ui,sans-serif;-webkit-user-select:none;user-select:none;touch-action:manipulation}
+body{position:fixed;top:0;left:0;right:0;height:100%;display:flex;flex-direction:column;padding:max(12px,env(safe-area-inset-top)) 18px max(16px,env(safe-area-inset-bottom))}
+#me{display:flex;align-items:center;gap:10px;font-weight:600;min-height:34px}#me:empty{display:none}#me i{width:16px;height:16px;border-radius:50%}#me span{margin-left:auto;color:#ffd23f}
+#me button{width:auto;padding:4px 12px;font-size:14px;background:rgba(255,255,255,.14);color:#fff;border-radius:14px}
+#view>*{flex-shrink:0}#view{flex:1;min-height:0;display:flex;flex-direction:column;gap:12px;padding-top:10px;overflow:hidden auto}.mid{justify-content:center;text-align:center}
+h1{font-size:30px;line-height:1.2;font-weight:600}h2{font-size:25px;line-height:1.25;font-weight:600;text-align:center;text-wrap:balance}p{color:#b9aee6;text-align:center}
+/* Questions sit in the middle of the screen, and scroll when they do not fit. */
+.ask>.kick{margin-top:auto}.ask>:last-child{margin-bottom:auto}p.kick{color:#ffd23f;font-weight:600;min-height:24px;white-space:pre-wrap}h1.kick{text-align:center}
+.bar{height:6px;border-radius:3px;overflow:hidden}.bar:not(:empty){background:rgba(255,255,255,.16)}.bar i{display:block;height:100%;background:#ffd23f;animation:run linear forwards}@keyframes run{to{width:0}}
+.end{position:sticky;bottom:0;display:flex;flex-direction:column;gap:8px;padding-top:10px;background:#1c1150}.end button{padding:13px}.end .o{background:#413a72}.row{display:flex;align-items:center;gap:10px;padding:12px 16px;border-radius:14px;background:rgba(255,255,255,.1);font-weight:600;font-size:20px}.row i{width:16px;height:16px;border-radius:50%}.row span{margin-left:auto;color:#ffd23f}.mine{outline:3px solid #fff;outline-offset:-3px}
+#view>.see{flex:1 1 0;min-height:84px;max-height:75vw;aspect-ratio:auto;object-fit:contain}
+input{width:100%;font:600 20px Outfit,system-ui;padding:15px 16px;border-radius:14px;border:0;background:#fff;color:#1c1150;-webkit-user-select:text;user-select:text}
+button{width:100%;font:600 20px Outfit,system-ui;padding:16px;border-radius:14px;border:0;background:#ffd23f;color:#1c1150}button:active{transform:scale(.98)}button:disabled{opacity:.35}button.keep{opacity:1;box-shadow:inset 0 0 0 3px #fff}button small{display:block;font-size:14px;font-weight:400}
+.o{background:rgba(255,255,255,.15);color:#fff;text-align:left}.c0{background:#e8476a}.c1{background:#2f7bf0}.c2{background:#d98a00}.c3{background:#1f9d63}.fill{flex:none;min-height:66px;padding:10px 14px;line-height:1.25;text-align:center;overflow-wrap:anywhere}
+.write{display:flex;flex-direction:column;gap:12px}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(98px,1fr));gap:8px}.cards.tiny{grid-template-columns:repeat(auto-fill,minmax(58px,1fr))}
+.card{display:flex;flex-direction:column;align-items:center;justify-content:center;width:auto;min-height:88px;padding:6px 4px;border-radius:12px;background:#fff;color:#1c1150;font-size:30px;font-weight:600;line-height:1.15;text-align:center}.card.red{color:#d7263d}.card.ink{color:#fff;border:2px solid rgba(255,255,255,.5)}.card b{font-size:14px}.card small{display:block;font-size:11.5px;line-height:1.2;font-weight:400}.tiny .card{min-height:74px;font-size:24px}.card.play:disabled{opacity:1;min-height:112px}.card.shown{align-self:center;width:84px;min-height:104px}
+.cards button:disabled:not(.play):not(.keep){opacity:.85}.mine-now .cards button:disabled:not(.play):not(.keep){opacity:.4}.card.dark{color:#1c1150}.tiny .card b{font-size:11px;line-height:1.1}
+.turn .kick{font-size:23px;line-height:1.2}.turn::after{content:'';position:fixed;inset:0;border:5px solid #ffd23f;pointer-events:none;z-index:7}.flash{animation:flash .5s}@keyframes flash{from{background:#ffd23f}}
+.over button:disabled{opacity:.75}.over button.keep{opacity:1}.over button small{font-size:16px;font-weight:600}.hint{white-space:pre-wrap}.hand .end:empty{display:none}
+.ticket{display:grid;grid-template-columns:repeat(9,1fr);gap:4px}.ticket>*{width:auto;height:58px;padding:0;border-radius:8px;font-size:17px}.num{background:#fff;color:#1c1150}.num.got{background:#1f9d63;color:#fff}.gap{background:rgba(255,255,255,.07)}
+.tambola .ball{align-self:center;flex:none;width:92px;height:92px;line-height:92px;border-radius:50%;background:#fff;color:#d7263d;font-size:46px;font-weight:600;text-align:center;margin-top:auto}.calls{text-align:center;color:#cfc6f5;font-weight:600;min-height:24px;max-height:76px;overflow:auto}.chips{display:flex;flex-wrap:wrap;gap:6px;justify-content:center}.chips span{padding:4px 10px;border-radius:12px;background:rgba(255,255,255,.13);font-size:14px}.chips .won{background:#1f9d63}
+.c4{background:#f5c400;color:#1c1150}
+.menu{display:grid!important;grid-template-columns:1fr 1fr;align-content:safe center}.menu .kick{grid-column:1/-1;margin:0!important}.menu>:last-child{margin-bottom:0}.menu .g{font-size:17px;padding:10px 8px}.menu .g small{font-size:12px;line-height:1.25}
+.bigger h2{font-size:54px}.short .bigger h2{font-size:38px}
+/* With the keyboard open there is little room: the question comes first. */
+.short{padding-top:6px;padding-bottom:8px}.short #me{min-height:26px;font-size:15px}.short #view{gap:8px;padding-top:4px}.short h2{font-size:18px;line-height:1.25}.short .hint,.short .guess h2{display:none}.short p.kick{min-height:0;font-size:15px}.short .bar{height:4px}.short:has(#say:not(:empty)) :is(#me,.kick,.bar){display:none}.short:has(#say:not(:empty)) h2{margin-top:auto}.short p.kick:empty{display:block}.short .write{flex-direction:row;gap:8px}.short .write input{flex:1;min-width:0;padding:11px 12px}.short .write button{width:auto;padding:11px 16px}
+@media(orientation:landscape) and (max-height:500px){.picks{display:grid!important;grid-template-columns:1fr 1fr;align-content:safe center}.picks>*{margin:0!important}.picks>:not(button){grid-column:1/-1}.picks .fill{min-height:54px}}
+@media(max-height:580px){h2{font-size:21px}#view{gap:9px}.fill{min-height:54px;padding:8px 12px}}
+.kit{display:flex;flex-direction:column;gap:10px}
+@media(orientation:landscape) and (max-height:500px){.paint{display:grid!important;grid-template-columns:auto minmax(170px,1fr);grid-template-rows:auto auto 1fr;gap:6px 14px!important}.paint .bar,.paint h2{grid-column:1/-1}.paint canvas{width:auto;height:calc(100vh - 128px)}.paint .tools{flex-wrap:wrap}.paint .tools button{flex:1 0 22%}}
+.g{color:#fff}.g small{display:block;font-size:14px;font-weight:400}
+canvas{background:#fff;border-radius:14px;width:100%;aspect-ratio:4/3;touch-action:none;flex:none}
+.tools{display:flex;gap:8px;justify-content:space-between}.tools button{flex:1;width:auto;height:42px;padding:0;border-radius:12px;font-size:15px}.tools .on{outline:3px solid #fff;outline-offset:1px}
+.pad{position:fixed;inset:0;z-index:5;display:flex;align-items:center;justify-content:center;color:#b9aee6;font-size:22px;touch-action:none}
+#me{position:relative;z-index:6;pointer-events:none}#me button{pointer-events:auto}#me .quit{min-height:34px;padding:4px 16px}
+#sure:empty{display:none}#sure{position:fixed;inset:0;z-index:9;background:rgba(10,5,35,.82);display:flex;align-items:center;justify-content:center;padding:20px}#sure div{width:100%;max-width:360px;background:#2b2068;border-radius:20px;padding:22px;display:flex;flex-direction:column;gap:12px;text-align:center}#sure p{color:#cfc6f5}#sure .stop{background:#e8476a;color:#fff}
+#say{flex:none;margin-top:8px;background:#fff;color:#1c1150;border-radius:12px;padding:8px 14px;font-size:16px;text-align:center;font-weight:600}#say:empty{display:none}
+</style></head><body><div id="me"></div><div id="view"></div><div id="say"></div><div id="sure"></div><script src="phone.js"></script></body></html>
